@@ -1,49 +1,43 @@
-import { HttpClient } from '@angular/common/http';
-import { Component, inject, OnInit } from '@angular/core';
-import { randText } from '@ngneat/falso';
+import { Component, inject, OnInit, signal } from '@angular/core';
+import { MyTodo } from './models/myTodo.interface';
+import { TodoService } from './services/todo.service';
 
 @Component({
   imports: [],
   selector: 'app-root',
   template: `
-    @for (todo of todos; track todo.id) {
+    @for (todo of todos(); track todo.id) {
       {{ todo.title }}
       <button (click)="update(todo)">Update</button>
+      <button (click)="delete(todo)">Delete</button>
     }
   `,
   styles: [],
 })
 export class AppComponent implements OnInit {
-  private http = inject(HttpClient);
+  private todoService = inject(TodoService);
 
-  todos!: any[];
+  todos = signal<MyTodo[]>([]);
 
   ngOnInit(): void {
-    this.http
-      .get<any[]>('https://jsonplaceholder.typicode.com/todos')
-      .subscribe((todos) => {
-        this.todos = todos;
-      });
+    this.todoService.getTodos().subscribe((todos) => {
+      this.todos.set(todos);
+    });
   }
 
-  update(todo: any) {
-    this.http
-      .put<any>(
-        `https://jsonplaceholder.typicode.com/todos/${todo.id}`,
-        JSON.stringify({
-          todo: todo.id,
-          title: randText(),
-          body: todo.body,
-          userId: todo.userId,
-        }),
-        {
-          headers: {
-            'Content-type': 'application/json; charset=UTF-8',
-          },
-        },
-      )
-      .subscribe((todoUpdated: any) => {
-        this.todos[todoUpdated.id - 1] = todoUpdated;
-      });
+  update(todo: MyTodo) {
+    this.todoService.update(todo).subscribe((todoUpdated) => {
+      const currentTodos = this.todos().map((t) =>
+        t.id === todoUpdated.id ? todoUpdated : t,
+      );
+      this.todos.set(currentTodos);
+    });
+  }
+
+  delete(todo: MyTodo) {
+    this.todoService.delete(todo).subscribe(() => {
+      const currentTodos = this.todos().filter((t) => t.id !== todo.id);
+      this.todos.set(currentTodos);
+    });
   }
 }
